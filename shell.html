@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ssss - Shamir's Secret Sharing Scheme</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; display: flex; justify-content: center; padding: 2rem 1rem; }
+#app { max-width: 640px; width: 100%; }
+h1 { font-size: 1.5rem; font-weight: 700; margin-bottom: 0.25rem; }
+.subtitle { color: #94a3b8; font-size: 0.875rem; margin-bottom: 1.5rem; }
+.tabs { display: flex; gap: 0; margin-bottom: 1.5rem; background: #1e293b; border-radius: 0.5rem; overflow: hidden; }
+.tab { flex: 1; padding: 0.75rem; text-align: center; cursor: pointer; font-weight: 600; font-size: 0.875rem; transition: background 0.15s; border: none; color: #94a3b8; background: transparent; }
+.tab.active { background: #334155; color: #e2e8f0; }
+.tab:hover:not(.active) { background: #1e293b; color: #cbd5e1; }
+.card { background: #1e293b; border-radius: 0.5rem; padding: 1.5rem; margin-bottom: 1rem; }
+.form-group { margin-bottom: 1rem; }
+.form-group:last-child { margin-bottom: 0; }
+label { display: block; font-size: 0.875rem; font-weight: 600; margin-bottom: 0.375rem; color: #cbd5e1; }
+.form-row { display: flex; gap: 1rem; }
+.form-row .form-group { flex: 1; }
+input, textarea { width: 100%; padding: 0.625rem 0.75rem; background: #0f172a; border: 1px solid #334155; border-radius: 0.375rem; color: #e2e8f0; font-size: 0.875rem; font-family: inherit; }
+input:focus, textarea:focus { outline: none; border-color: #6366f1; }
+textarea { resize: vertical; font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace; font-size: 0.8125rem; }
+.inline-group { display: flex; align-items: center; gap: 0.5rem; }
+.inline-group input[type="checkbox"] { width: auto; accent-color: #6366f1; }
+.inline-group label { margin: 0; }
+button.primary { width: 100%; padding: 0.75rem; background: #6366f1; color: white; border: none; border-radius: 0.375rem; font-weight: 600; font-size: 0.9375rem; cursor: pointer; transition: background 0.15s; }
+button.primary:hover { background: #4f46e5; }
+button.primary:disabled { background: #475569; cursor: not-allowed; opacity: 0.6; }
+#output { background: #0f172a; border: 1px solid #334155; border-radius: 0.375rem; padding: 1rem; min-height: 6rem; font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace; font-size: 0.8125rem; white-space: pre-wrap; word-break: break-all; overflow-x: auto; }
+#output .empty { color: #64748b; }
+#output .error { color: #f87171; }
+#loading { color: #64748b; font-size: 0.875rem; text-align: center; padding: 1rem; }
+.hidden { display: none; }
+.label-row { display: flex; align-items: center; gap: 0.375rem; margin-bottom: 0.375rem; }
+.label-row label { margin-bottom: 0; }
+.info-btn { display: inline-flex; align-items: center; justify-content: center; width: 1rem; height: 1rem; border-radius: 50%; background: #475569; color: #e2e8f0; font-size: 0.625rem; font-weight: 700; cursor: help; border: none; padding: 0; line-height: 1; flex-shrink: 0; position: relative; }
+.info-btn:hover { background: #6366f1; }
+.info-btn .tooltip { visibility: hidden; opacity: 0; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: #1e293b; color: #e2e8f0; font-size: 0.75rem; font-weight: 400; padding: 0.5rem 0.75rem; border-radius: 0.375rem; white-space: nowrap; border: 1px solid #334155; pointer-events: none; transition: opacity 0.15s; z-index: 10; }
+.info-btn .tooltip::after { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: #334155; }
+.info-btn:hover .tooltip { visibility: visible; opacity: 1; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>ssss</h1>
+  <p class="subtitle">Shamir's Secret Sharing Scheme v0.5</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="split" role="tab" aria-selected="true">Split</button>
+    <button class="tab" data-tab="combine" role="tab" aria-selected="false">Combine</button>
+  </div>
+
+  <div id="loading">Loading WASM module...</div>
+
+  <div id="split-view" class="card hidden">
+    <div class="form-row">
+      <div class="form-group">
+        <div class="label-row">
+          <label for="s-threshold">Threshold (t)</label>
+          <button class="info-btn" type="button">i<span class="tooltip">specify the number of shares necessary to reconstruct the secret</span></button>
+        </div>
+        <input type="number" id="s-threshold" min="2" value="3" />
+      </div>
+      <div class="form-group">
+        <div class="label-row">
+          <label for="s-shares">Shares (n)</label>
+          <button class="info-btn" type="button">i<span class="tooltip">specify the number of shares to be generated</span></button>
+        </div>
+        <input type="number" id="s-shares" min="2" value="5" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <div class="label-row">
+          <label for="s-security">Security (bits, optional)</label>
+          <button class="info-btn" type="button">i<span class="tooltip">enforce the security level (in bits); if omitted the security level is chosen automatically</span></button>
+        </div>
+        <input type="number" id="s-security" min="8" step="8" placeholder="auto" />
+      </div>
+      <div class="form-group">
+        <div class="label-row">
+          <label for="s-token">Token (optional)</label>
+          <button class="info-btn" type="button">i<span class="tooltip">text token to name shares in order to avoid confusion in case one utilizes secret sharing to protect several independent secrets</span></button>
+        </div>
+        <input type="text" id="s-token" placeholder="e.g. project-x" />
+      </div>
+    </div>
+    <div class="form-group inline-group">
+      <input type="checkbox" id="s-hex" />
+      <label for="s-hex">Hex mode</label>
+      <button class="info-btn" type="button">i<span class="tooltip">hex mode: use hexadecimal digits in place of ASCII characters for I/O; useful for binary data like block cipher keys</span></button>
+    </div>
+    <div class="form-group">
+      <div class="label-row">
+        <label for="s-secret">Secret</label>
+        <button class="info-btn" type="button">i<span class="tooltip">prompt the user for a secret and generate a set of corresponding shares</span></button>
+      </div>
+      <textarea id="s-secret" rows="3" placeholder="Enter the secret to split..."></textarea>
+    </div>
+    <button class="primary" id="split-btn" disabled>Generate Shares</button>
+  </div>
+
+  <div id="combine-view" class="card hidden">
+    <div class="form-group">
+      <div class="label-row">
+        <label for="c-threshold">Threshold (t)</label>
+        <button class="info-btn" type="button">i<span class="tooltip">specify the number of shares necessary to reconstruct the secret</span></button>
+      </div>
+      <input type="number" id="c-threshold" min="2" value="3" />
+    </div>
+    <div class="form-group inline-group">
+      <input type="checkbox" id="c-hex" />
+      <label for="c-hex">Hex mode</label>
+      <button class="info-btn" type="button">i<span class="tooltip">hex mode: use hexadecimal digits in place of ASCII characters for I/O; useful for binary data like block cipher keys</span></button>
+    </div>
+    <div class="form-group">
+      <div class="label-row">
+        <label for="c-shares">Shares (one per line)</label>
+        <button class="info-btn" type="button">i<span class="tooltip">read in a set of shares and reconstruct the secret</span></button>
+      </div>
+      <textarea id="c-shares" rows="5" placeholder="Paste shares here, one per line..."></textarea>
+    </div>
+    <button class="primary" id="combine-btn" disabled>Recover Secret</button>
+  </div>
+
+  <div class="card">
+    <label>Output</label>
+    <div id="output"><span class="empty">Results will appear here.</span></div>
+  </div>
+</div>
+
+{{{ SCRIPT }}}
+<script>
+(function() {
+  window.setActiveTab = function setActiveTab(name) {
+    document.querySelectorAll('.tab').forEach(function(t) {
+      t.classList.toggle('active', t.dataset.tab === name);
+      t.setAttribute('aria-selected', t.dataset.tab === name);
+    });
+    document.getElementById('split-view').classList.toggle('hidden', name !== 'split');
+    document.getElementById('combine-view').classList.toggle('hidden', name !== 'combine');
+  }
+
+  document.querySelectorAll('.tab').forEach(function(tab) {
+    tab.addEventListener('click', function() { setActiveTab(this.dataset.tab); });
+  });
+
+  function run(args, stdinData) {
+    var out = document.getElementById('output');
+    out.innerHTML = '';
+    stdinState.buffer = stdinData;
+    stdinState.pos = 0;
+    try {
+      Module.callMain(args);
+    } catch(e) {
+      var span = document.createElement('div');
+      span.className = 'error';
+      span.textContent = 'Error: ' + e;
+      out.appendChild(span);
+    }
+  }
+
+  document.getElementById('split-btn').addEventListener('click', function() {
+    var t = document.getElementById('s-threshold').value;
+    var n = document.getElementById('s-shares').value;
+    var security = document.getElementById('s-security').value;
+    var token = document.getElementById('s-token').value;
+    var hex = document.getElementById('s-hex').checked;
+    var secret = document.getElementById('s-secret').value;
+
+    if (!secret) {
+      document.getElementById('output').innerHTML = '<span class="error">Please enter a secret.</span>';
+      return;
+    }
+
+    var args = ['-t', t, '-n', n, '-q', '-Q'];
+    if (security) args.push('-s', security);
+    if (token) args.push('-w', token);
+    if (hex) args.push('-x');
+    thisProgram = 'ssss-split';
+    run(args, secret + '\n');
+  });
+
+  document.getElementById('combine-btn').addEventListener('click', function() {
+    var t = document.getElementById('c-threshold').value;
+    var hex = document.getElementById('c-hex').checked;
+    var shares = document.getElementById('c-shares').value;
+
+    if (!shares.trim()) {
+      document.getElementById('output').innerHTML = '<span class="error">Please enter at least one share.</span>';
+      return;
+    }
+
+    var args = ['-t', t, '-q', '-Q'];
+    if (hex) args.push('-x');
+
+    var stdinData = shares;
+    if (!stdinData.endsWith('\n')) stdinData += '\n';
+    thisProgram = 'ssss-combine';
+    run(args, stdinData);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,3 +1,5 @@
+.PHONY: all clean wasm
+
 all: ssss-split ssss-combine ssss.1 ssss.1.html
 
 ssss-split: ssss.c
@@ -14,4 +16,8 @@ ssss.1.html: ssss.manpage.xml
 	xmlmantohtml ssss.manpage.xml > ssss.1.html
 
 clean:
-	rm -rf ssss-split ssss-combine ssss.1 ssss.1.html
+	rm -rf ssss-split ssss-combine ssss.1 ssss.1.html ssss.html
+
+wasm: Dockerfile ssss.c shell.html wasm/include/termios.h wasm/include/sys/mman.h wasm/include/gmp.h wasm/stubs.c wasm/wasm_pre.js
+	docker build -t ssss-wasm .
+	docker run --rm -v "$${PWD}:/out" ssss-wasm cp /ssss.html /out/
